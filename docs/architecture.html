@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Architecture: Factory Inventory Management System</title>
+<style>
+  :root {
+    --ink: #0f172a;
+    --muted: #64748b;
+    --line: #e2e8f0;
+    --bg: #f8fafc;
+    --card: #ffffff;
+    --blue: #2563eb;
+    --blue-soft: #eff6ff;
+    --green: #059669;
+    --green-soft: #ecfdf5;
+    --amber: #b45309;
+    --amber-soft: #fffbeb;
+    --red: #b91c1c;
+    --red-soft: #fef2f2;
+    --violet: #6d28d9;
+    --violet-soft: #f5f3ff;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    color: var(--ink);
+    background: var(--bg);
+    line-height: 1.6;
+  }
+  header {
+    background: var(--ink);
+    color: #fff;
+    padding: 48px 24px 40px;
+  }
+  .wrap { max-width: 1040px; margin: 0 auto; }
+  header h1 { margin: 0 0 8px; font-size: 32px; letter-spacing: -0.01em; }
+  header p { margin: 0; color: #cbd5e1; max-width: 720px; }
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-top: 28px; }
+  .stat { background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.12); border-radius: 10px; padding: 14px 16px; }
+  .stat b { display: block; font-size: 24px; }
+  .stat span { color: #cbd5e1; font-size: 13px; }
+  nav { background: var(--card); border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 5; }
+  nav .wrap { display: flex; gap: 22px; padding: 12px 24px; overflow-x: auto; }
+  nav a { color: var(--muted); text-decoration: none; font-size: 14px; white-space: nowrap; }
+  nav a:hover { color: var(--ink); }
+  main { padding: 8px 24px 64px; }
+  section { margin-top: 44px; }
+  h2 { font-size: 22px; margin: 0 0 6px; }
+  .lead { color: var(--muted); margin: 0 0 20px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 22px; box-shadow: 0 1px 2px rgba(15,23,42,0.04); }
+  .example { background: var(--bg); border-left: 3px solid var(--blue); padding: 10px 14px; border-radius: 0 8px 8px 0; font-size: 14px; margin-top: 12px; }
+  .example b { color: var(--blue); }
+  code { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-size: 0.9em; background: #f1f5f9; padding: 1px 6px; border-radius: 4px; }
+
+  /* Architecture diagram */
+  .arch { display: grid; grid-template-columns: 1fr 64px 1fr 64px 0.8fr; align-items: stretch; }
+  .tier { border-radius: 12px; padding: 18px; border: 1px solid; }
+  .tier h3 { margin: 0; font-size: 16px; }
+  .tier .port { font-size: 12px; font-weight: 600; margin: 2px 0 14px; }
+  .tier.fe { background: var(--blue-soft); border-color: #bfdbfe; }
+  .tier.fe .port { color: var(--blue); }
+  .tier.be { background: var(--green-soft); border-color: #a7f3d0; }
+  .tier.be .port { color: var(--green); }
+  .tier.data { background: var(--amber-soft); border-color: #fde68a; }
+  .tier.data .port { color: var(--amber); }
+  .box { background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 9px 11px; margin-bottom: 8px; font-size: 13px; }
+  .box b { display: block; font-size: 13px; }
+  .box span { color: var(--muted); font-size: 12px; }
+  .arrow { display: flex; flex-direction: column; align-items: center; justify-content: center; color: var(--muted); font-size: 11px; text-align: center; gap: 4px; }
+  .arrow .line { font-size: 22px; color: #94a3b8; line-height: 1; }
+  @media (max-width: 860px) {
+    .arch { grid-template-columns: 1fr; }
+    .arrow { flex-direction: row; padding: 8px 0; }
+    .arrow .line { transform: rotate(90deg); }
+  }
+
+  /* Tech stack */
+  .stack { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 14px; }
+  .stack .card { padding: 18px; }
+  .tag { display: inline-block; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; padding: 2px 8px; border-radius: 999px; margin-bottom: 8px; }
+  .tag.fe { background: var(--blue-soft); color: var(--blue); }
+  .tag.be { background: var(--green-soft); color: var(--green); }
+  .tag.data { background: var(--amber-soft); color: var(--amber); }
+  .tag.tool { background: var(--violet-soft); color: var(--violet); }
+  .stack h3 { margin: 0 0 4px; font-size: 16px; }
+  .stack p { margin: 0; font-size: 14px; color: var(--muted); }
+
+  /* Data flow */
+  .flow { counter-reset: step; list-style: none; padding: 0; margin: 0; }
+  .flow li { position: relative; padding: 0 0 22px 52px; }
+  .flow li::before {
+    counter-increment: step; content: counter(step);
+    position: absolute; left: 0; top: 0; width: 34px; height: 34px; border-radius: 50%;
+    background: var(--ink); color: #fff; font-weight: 600; display: flex; align-items: center; justify-content: center; font-size: 14px;
+  }
+  .flow li::after { content: ""; position: absolute; left: 16px; top: 36px; bottom: 4px; width: 2px; background: var(--line); }
+  .flow li:last-child::after { display: none; }
+  .flow h4 { margin: 4px 0 2px; font-size: 15px; }
+  .flow p { margin: 0; font-size: 14px; color: var(--muted); }
+  .flow .where { font-size: 12px; color: var(--ink); margin-top: 4px; }
+
+  /* Tables */
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th { text-align: left; font-size: 12px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); padding: 10px 12px; border-bottom: 2px solid var(--line); }
+  td { padding: 10px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  tr:last-child td { border-bottom: none; }
+  .ok { color: var(--green); font-weight: 600; }
+  .missing { color: var(--red); font-weight: 600; }
+
+  /* Findings */
+  .finding { display: grid; grid-template-columns: 90px 1fr; gap: 14px; padding: 14px 0; border-bottom: 1px solid var(--line); }
+  .finding:last-child { border-bottom: none; }
+  .sev { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; padding: 3px 8px; border-radius: 6px; height: fit-content; text-align: center; }
+  .sev.high { background: var(--red-soft); color: var(--red); }
+  .sev.med { background: var(--amber-soft); color: var(--amber); }
+  .sev.low { background: #f1f5f9; color: var(--muted); }
+  .finding h4 { margin: 0 0 2px; font-size: 15px; }
+  .finding p { margin: 0; font-size: 14px; color: var(--muted); }
+
+  .you { background: var(--ink); color: #e2e8f0; border-radius: 12px; padding: 26px; }
+  .you h2 { color: #fff; }
+  .you ul { margin: 10px 0 0; padding-left: 20px; }
+  .you li { margin-bottom: 10px; }
+  .you b { color: #fff; }
+  .you code { background: rgba(255,255,255,0.1); color: #fff; }
+  footer { color: var(--muted); font-size: 13px; text-align: center; padding: 0 24px 40px; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap">
+    <h1>Factory Inventory Management System</h1>
+    <p>How the app is built, what it is made of, and how a single click turns into numbers on screen. Written for anyone new to the codebase.</p>
+    <div class="stats">
+      <div class="stat"><b>3</b><span>layers: screen, server, data</span></div>
+      <div class="stat"><b>6</b><span>pages in the app</span></div>
+      <div class="stat"><b>13</b><span>working API endpoints</span></div>
+      <div class="stat"><b>7</b><span>JSON data files</span></div>
+      <div class="stat"><b>40</b><span>backend tests</span></div>
+    </div>
+  </div>
+</header>
+
+<nav>
+  <div class="wrap">
+    <a href="#architecture">System architecture</a>
+    <a href="#stack">Tech stack</a>
+    <a href="#flow">Data flow</a>
+    <a href="#endpoints">API endpoints</a>
+    <a href="#findings">Gaps found</a>
+    <a href="#you">What this means for you</a>
+  </div>
+</nav>
+
+<main class="wrap">
+
+  <section id="architecture">
+    <h2>System architecture</h2>
+    <p class="lead">The app has three layers. Each one only talks to its neighbor, like a restaurant: diners (the screen) order from waiters (the server), who fetch from the kitchen (the data).</p>
+    <div class="card">
+      <div class="arch">
+        <div class="tier fe">
+          <h3>Frontend</h3>
+          <div class="port">Vue 3 app · localhost:3000</div>
+          <div class="box"><b>6 pages (views)</b><span>Dashboard, Inventory, Orders, Demand, Spending, Reports</span></div>
+          <div class="box"><b>9 components</b><span>FilterBar, detail pop-ups, profile menu, tasks, language switch</span></div>
+          <div class="box"><b>Composables (shared logic)</b><span>useFilters, useI18n (English / Japanese), useAuth (fake user)</span></div>
+          <div class="box"><b>api.js</b><span>The one file that calls the server</span></div>
+        </div>
+        <div class="arrow"><div class="line">⇄</div>HTTP<br>requests<br>&amp; JSON</div>
+        <div class="tier be">
+          <h3>Backend</h3>
+          <div class="port">FastAPI · localhost:8001</div>
+          <div class="box"><b>main.py</b><span>Defines every API endpoint</span></div>
+          <div class="box"><b>Filter helpers</b><span>apply_filters() and filter_by_month()</span></div>
+          <div class="box"><b>Pydantic models</b><span>Check each record has the right shape before sending</span></div>
+          <div class="box"><b>mock_data.py</b><span>Loads every JSON file into memory at startup</span></div>
+        </div>
+        <div class="arrow"><div class="line">⇄</div>read once<br>at startup</div>
+        <div class="tier data">
+          <h3>Data</h3>
+          <div class="port">JSON files · server/data/</div>
+          <div class="box"><b>orders.json</b><span>250 orders</span></div>
+          <div class="box"><b>inventory.json</b><span>32 items</span></div>
+          <div class="box"><b>transactions.json</b><span>56 records</span></div>
+          <div class="box"><b>+ 4 more</b><span>demand, backlog, spending, purchase orders</span></div>
+        </div>
+      </div>
+      <div class="example"><b>Example:</b> when you open the Inventory page, the frontend asks the backend for <code>/api/inventory</code>. The backend already has all 32 items in memory, so it answers instantly. No database is involved.</div>
+    </div>
+  </section>
+
+  <section id="stack">
+    <h2>Tech stack</h2>
+    <p class="lead">The tools each layer is built with, and what each one does in plain terms.</p>
+    <div class="stack">
+      <div class="card"><span class="tag fe">Frontend</span><h3>Vue 3</h3><p>Builds the screens. When data changes, the page updates itself. <i>Example: pick a new filter and the charts redraw without a reload.</i></p></div>
+      <div class="card"><span class="tag fe">Frontend</span><h3>Vue Router</h3><p>Switches pages without reloading. <i>Example: clicking "Orders" shows <code>/orders</code> instantly.</i></p></div>
+      <div class="card"><span class="tag fe">Frontend</span><h3>Axios</h3><p>Sends requests to the server and returns the answer. <i>Example: <code>api.getOrders()</code> fetches the order list.</i></p></div>
+      <div class="card"><span class="tag tool">Tooling</span><h3>Vite</h3><p>The development server. Shows code changes in the browser the moment you save.</p></div>
+      <div class="card"><span class="tag be">Backend</span><h3>Python + FastAPI</h3><p>Answers requests from the frontend. Also builds the interactive docs page at <code>/docs</code>.</p></div>
+      <div class="card"><span class="tag be">Backend</span><h3>Pydantic</h3><p>Checks data shape. <i>Example: every inventory item must have a whole-number <code>quantity_on_hand</code>.</i></p></div>
+      <div class="card"><span class="tag be">Backend</span><h3>Uvicorn</h3><p>The engine that runs FastAPI and listens on port 8001.</p></div>
+      <div class="card"><span class="tag data">Data</span><h3>JSON files</h3><p>Plain text files acting as a pretend database. Edit one, restart the server, and the app shows the change.</p></div>
+      <div class="card"><span class="tag tool">Tooling</span><h3>uv · npm · pytest</h3><p>uv installs Python packages, npm installs JavaScript packages, pytest runs the 40 backend tests.</p></div>
+    </div>
+  </section>
+
+  <section id="flow">
+    <h2>Data flow</h2>
+    <p class="lead">Follow one click from start to finish. Example: on the Dashboard, you choose <b>Tokyo</b> from the Location filter.</p>
+    <div class="card">
+      <ol class="flow">
+        <li><h4>You pick a filter</h4><p>The FilterBar saves "Tokyo" into shared filter memory. Every page reads from this same memory, so the choice follows you between pages.</p><div class="where">client/src/components/FilterBar.vue → composables/useFilters.js</div></li>
+        <li><h4>The page asks for fresh data</h4><p>The Dashboard notices the filter changed and calls the API helper with the current filters.</p><div class="where">client/src/views/Dashboard.vue</div></li>
+        <li><h4>api.js builds the request</h4><p>It turns the filters into a web address and skips any filter set to "all".</p><div class="where">GET http://localhost:8001/api/orders?warehouse=Tokyo</div></li>
+        <li><h4>FastAPI filters the data in memory</h4><p>The backend runs <code>apply_filters()</code> and keeps only Tokyo orders. Month filters also accept quarters, like <code>Q2-2025</code>.</p><div class="where">server/main.py</div></li>
+        <li><h4>Pydantic checks the shape</h4><p>Each order is checked against the <code>Order</code> model before it leaves the server, so the frontend always gets the fields it expects.</p><div class="where">server/main.py (class Order)</div></li>
+        <li><h4>Vue recalculates and redraws</h4><p>The raw list is stored, then "computed" values (totals, rates, chart points) update on their own and the screen redraws.</p><div class="where">client/src/views/Dashboard.vue (computed properties)</div></li>
+      </ol>
+    </div>
+  </section>
+
+  <section id="endpoints">
+    <h2>API endpoints</h2>
+    <p class="lead">Every address the frontend can call, and which page uses it. Try any of them live at <code>localhost:8001/docs</code>.</p>
+    <div class="card" style="padding:8px 10px;">
+      <table>
+        <thead><tr><th>Endpoint</th><th>Filters</th><th>Used by</th><th>Status</th></tr></thead>
+        <tbody>
+          <tr><td><code>GET /api/inventory</code> and <code>/{id}</code></td><td>warehouse, category</td><td>Dashboard, Inventory, Demand</td><td class="ok">Works</td></tr>
+          <tr><td><code>GET /api/orders</code> and <code>/{id}</code></td><td>warehouse, category, status, month</td><td>Dashboard, Orders, Spending</td><td class="ok">Works</td></tr>
+          <tr><td><code>GET /api/dashboard/summary</code></td><td>all four</td><td>Dashboard</td><td class="ok">Works</td></tr>
+          <tr><td><code>GET /api/demand</code></td><td>none</td><td>Demand</td><td class="ok">Works</td></tr>
+          <tr><td><code>GET /api/backlog</code></td><td>none</td><td>Dashboard</td><td class="ok">Works</td></tr>
+          <tr><td><code>GET /api/spending/*</code> (4 endpoints)</td><td>none</td><td>Spending</td><td class="ok">Works</td></tr>
+          <tr><td><code>GET /api/reports/*</code> (2 endpoints)</td><td>none</td><td>Reports</td><td class="ok">Works</td></tr>
+          <tr><td><code>/api/tasks</code> (get, add, delete, toggle)</td><td>none</td><td>Tasks pop-up (App.vue)</td><td class="missing">Missing</td></tr>
+          <tr><td><code>/api/purchase-orders</code> (create, get)</td><td>none</td><td>Nothing yet</td><td class="missing">Missing</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="findings">
+    <h2>Gaps found</h2>
+    <p class="lead">Things that don't line up between the frontend and backend. Several look like deliberate workshop exercises.</p>
+    <div class="card">
+      <div class="finding"><div class="sev high">Broken</div><div><h4>Tasks feature has no backend</h4><p><code>api.js</code> calls <code>/api/tasks</code> four ways, but <code>main.py</code> defines none of them. <i>Example: open the app and the browser console shows "404 Not Found" for /api/tasks.</i> Only the built-in fake tasks appear.</p></div></div>
+      <div class="finding"><div class="sev med">Unfinished</div><div><h4>Purchase orders are half built</h4><p>The backend has a <code>PurchaseOrder</code> model and an empty <code>purchase_orders.json</code>, and the frontend has helper functions, but there is no endpoint to create or fetch one.</p></div></div>
+      <div class="finding"><div class="sev med">Check</div><div><h4>Revenue looks far above goal</h4><p>The Dashboard shows about $31.2M year to date against a $9.6M goal (+224.7%). The goal in <code>CLAUDE.md</code> is $800K per month. Worth checking the math before trusting it.</p></div></div>
+      <div class="finding"><div class="sev low">Note</div><div><h4>Backlog page exists but can't be reached</h4><p><code>views/Backlog.vue</code> is written, but <code>main.js</code> has no route for it, so no menu link opens it.</p></div></div>
+      <div class="finding"><div class="sev low">Note</div><div><h4>Reports skips the shared API file</h4><p>Every page uses <code>api.js</code> except Reports, which calls the server directly with its own hard-coded address. If the server address ever changes, Reports would need a separate fix.</p></div></div>
+      <div class="finding"><div class="sev low">Note</div><div><h4>Demo-only security</h4><p>No login (the user "John Doe" is fake), and the server accepts requests from any website. Fine on your own laptop, never for real use.</p></div></div>
+    </div>
+  </section>
+
+  <section id="you">
+    <div class="you">
+      <h2>What this means for you</h2>
+      <ul>
+        <li><b>Changing what the app shows?</b> Start in <code>client/src/views/</code>. Each page is one file. <i>Example: the Orders table lives in <code>Orders.vue</code>.</i></li>
+        <li><b>Adding new data?</b> It takes three changes: the JSON file, a Pydantic model in <code>main.py</code>, and an endpoint. Then add a helper in <code>api.js</code> so pages can use it.</li>
+        <li><b>Nothing you change in the app is saved.</b> Data lives in memory and resets each time the server restarts. That keeps the demo safe to experiment with.</li>
+        <li><b>Building a feature soon?</b> The Tasks endpoints are the most likely first job. The frontend is already waiting for them.</li>
+        <li><b>Port note for this laptop:</b> another app uses port 3000, so the frontend may open on <code>localhost:3001</code> instead.</li>
+      </ul>
+    </div>
+  </section>
+
+</main>
+
+<footer>Generated from a read-through of the inventory-management codebase on December 15, 2026 · branch new_features</footer>
+
+</body>
+</html>
