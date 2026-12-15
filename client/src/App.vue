@@ -1,42 +1,44 @@
 <template>
-  <div class="app">
-    <header class="top-nav">
-      <div class="nav-container">
-        <div class="logo">
-          <h1>{{ t('nav.companyName') }}</h1>
-          <span class="subtitle">{{ t('nav.subtitle') }}</span>
-        </div>
-        <nav class="nav-tabs">
-          <router-link to="/" :class="{ active: $route.path === '/' }">
-            {{ t('nav.overview') }}
-          </router-link>
-          <router-link to="/inventory" :class="{ active: $route.path === '/inventory' }">
-            {{ t('nav.inventory') }}
-          </router-link>
-          <router-link to="/orders" :class="{ active: $route.path === '/orders' }">
-            {{ t('nav.orders') }}
-          </router-link>
-          <router-link to="/spending" :class="{ active: $route.path === '/spending' }">
-            {{ t('nav.finance') }}
-          </router-link>
-          <router-link to="/demand" :class="{ active: $route.path === '/demand' }">
-            {{ t('nav.demandForecast') }}
-          </router-link>
-          <router-link to="/reports" :class="{ active: $route.path === '/reports' }">
-            Reports
-          </router-link>
-        </nav>
+  <div class="app" :class="{ 'sidebar-collapsed': collapsed }">
+    <!-- Mobile bar: only visible under 768px -->
+    <div class="mobile-bar">
+      <button
+        class="menu-button"
+        type="button"
+        :aria-expanded="drawerOpen"
+        aria-label="Menu"
+        @click="drawerOpen = !drawerOpen"
+      >
+        <svg width="22" height="22" viewBox="0 0 22 22" fill="none" aria-hidden="true">
+          <path d="M4 6h14M4 11h14M4 16h14" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/>
+        </svg>
+      </button>
+      <span class="mobile-brand">{{ t('nav.companyName') }}</span>
+    </div>
+
+    <div v-if="drawerOpen" class="drawer-backdrop" @click="drawerOpen = false"></div>
+
+    <SidebarNav
+      :open="drawerOpen"
+      :collapsed="collapsed"
+      @navigate="drawerOpen = false"
+      @toggle="toggleCollapsed"
+    >
+      <template #footer>
         <LanguageSwitcher />
         <ProfileMenu
           @show-profile-details="showProfileDetails = true"
           @show-tasks="showTasks = true"
         />
-      </div>
-    </header>
-    <FilterBar />
-    <main class="main-content">
-      <router-view />
-    </main>
+      </template>
+    </SidebarNav>
+
+    <div class="content-column">
+      <FilterBar />
+      <main class="main-content">
+        <router-view />
+      </main>
+    </div>
 
     <ProfileDetailsModal
       :is-open="showProfileDetails"
@@ -55,7 +57,7 @@
 </template>
 
 <script>
-import { ref, onMounted, computed } from 'vue'
+import { ref, onMounted, onUnmounted, computed } from 'vue'
 import { api } from './api'
 import { useAuth } from './composables/useAuth'
 import { useI18n } from './composables/useI18n'
@@ -64,6 +66,7 @@ import ProfileMenu from './components/ProfileMenu.vue'
 import ProfileDetailsModal from './components/ProfileDetailsModal.vue'
 import TasksModal from './components/TasksModal.vue'
 import LanguageSwitcher from './components/LanguageSwitcher.vue'
+import SidebarNav from './components/SidebarNav.vue'
 
 export default {
   name: 'App',
@@ -72,14 +75,47 @@ export default {
     ProfileMenu,
     ProfileDetailsModal,
     TasksModal,
-    LanguageSwitcher
+    LanguageSwitcher,
+    SidebarNav
   },
   setup() {
     const { currentUser } = useAuth()
     const { t } = useI18n()
     const showProfileDetails = ref(false)
     const showTasks = ref(false)
+    // Mobile drawer state (sidebar slides out under 768px)
+    const drawerOpen = ref(false)
     const apiTasks = ref([])
+
+    // Icons-only sidebar. A saved choice wins; otherwise auto-collapse between 768px and 1100px.
+    // localStorage can be unavailable (private mode), so every access is guarded.
+    const readSavedCollapsed = () => {
+      try {
+        const v = localStorage.getItem('sidebar-collapsed')
+        return v === 'true' ? true : v === 'false' ? false : null
+      } catch (e) {
+        return null
+      }
+    }
+    const savedCollapsed = ref(readSavedCollapsed())
+    const midQuery = window.matchMedia('(min-width: 768px) and (max-width: 1100px)')
+    const isMidWidth = ref(midQuery.matches)
+    const onMidChange = (e) => { isMidWidth.value = e.matches }
+    midQuery.addEventListener('change', onMidChange)
+    onUnmounted(() => midQuery.removeEventListener('change', onMidChange))
+
+    const collapsed = computed(() =>
+      savedCollapsed.value !== null ? savedCollapsed.value : isMidWidth.value
+    )
+
+    const toggleCollapsed = () => {
+      savedCollapsed.value = !collapsed.value
+      try {
+        localStorage.setItem('sidebar-collapsed', String(savedCollapsed.value))
+      } catch (e) {
+        // Storage unavailable: the choice still applies for this session
+      }
+    }
 
     // Merge mock tasks from currentUser with API tasks
     const tasks = computed(() => {
@@ -152,6 +188,9 @@ export default {
       t,
       showProfileDetails,
       showTasks,
+      drawerOpen,
+      collapsed,
+      toggleCollapsed,
       tasks,
       addTask,
       deleteTask,
@@ -162,6 +201,38 @@ export default {
 </script>
 
 <style>
+:root {
+  /* Spacing scale: 4, 8, 12, 16, 24, 32 px */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+
+  /* Two radii only */
+  --radius-control: 6px;
+  --radius-card: 10px;
+
+  /* One resting shadow, one raised shadow */
+  --shadow-card: 0 1px 2px rgba(15, 23, 42, 0.06);
+  --shadow-raised: 0 4px 12px rgba(15, 23, 42, 0.08);
+
+  /* Slate palette copied from the existing styles */
+  --color-ink: #0f172a;
+  --color-text: #334155;
+  --color-muted: #64748b;
+  --color-border: #e2e8f0;
+  --color-surface: #ffffff;
+  --color-bg: #f8fafc;
+  --color-accent: #2563eb;
+  --color-accent-soft: #eff6ff;
+
+  --sidebar-width: 240px;
+  /* Top offset for sticky strips in the content column (mobile bar raises it) */
+  --sticky-top: 0px;
+}
+
 * {
   margin: 0;
   padding: 0;
@@ -170,112 +241,124 @@ export default {
 
 body {
   font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
-  background: #f8fafc;
+  background: var(--color-bg);
   color: #1e293b;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
+/* Two-column shell: sidebar on the left, content on the right */
 .app {
+  display: grid;
+  grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
+  min-height: 100vh;
+  /* Short width transition when the sidebar collapses or expands */
+  transition: grid-template-columns 0.2s ease;
+}
+
+/* Icons-only strip: the token change moves the grid column and the content with it.
+   Desktop widths only, the mobile drawer keeps its full width. */
+@media (min-width: 768px) {
+  .app.sidebar-collapsed {
+    --sidebar-width: 64px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app {
+    transition: none;
+  }
+}
+
+/* minmax(0, 1fr) above and min-width here stop wide tables from forcing horizontal scroll */
+.content-column {
+  min-width: 0;
   display: flex;
   flex-direction: column;
-  min-height: 100vh;
-}
-
-.top-nav {
-  background: #ffffff;
-  border-bottom: 1px solid #e2e8f0;
-  box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.05);
-  position: sticky;
-  top: 0;
-  z-index: 100;
-}
-
-.nav-container {
-  max-width: 1600px;
-  margin: 0 auto;
-  display: flex;
-  align-items: center;
-  padding: 0 2rem;
-  height: 70px;
-}
-
-.nav-container > .nav-tabs {
-  margin-left: auto;
-  margin-right: 1rem;
-}
-
-.nav-container > .language-switcher {
-  margin-right: 1rem;
-}
-
-.logo {
-  display: flex;
-  align-items: baseline;
-  gap: 0.75rem;
-}
-
-.logo h1 {
-  font-size: 1.375rem;
-  font-weight: 700;
-  color: #0f172a;
-  letter-spacing: -0.025em;
-}
-
-.subtitle {
-  font-size: 0.813rem;
-  color: #64748b;
-  font-weight: 400;
-  padding-left: 0.75rem;
-  border-left: 1px solid #e2e8f0;
-}
-
-.nav-tabs {
-  display: flex;
-  gap: 0.25rem;
-}
-
-.nav-tabs a {
-  padding: 0.625rem 1.25rem;
-  color: #64748b;
-  text-decoration: none;
-  font-weight: 500;
-  font-size: 0.938rem;
-  border-radius: 6px;
-  transition: all 0.2s ease;
-  position: relative;
-}
-
-.nav-tabs a:hover {
-  color: #0f172a;
-  background: #f1f5f9;
-}
-
-.nav-tabs a.active {
-  color: #2563eb;
-  background: #eff6ff;
-}
-
-.nav-tabs a.active::after {
-  content: '';
-  position: absolute;
-  bottom: -1px;
-  left: 0;
-  right: 0;
-  height: 2px;
-  background: #2563eb;
 }
 
 .main-content {
   flex: 1;
-  max-width: 1600px;
+  /* Sidebar takes 240px, so the old 1600px cap becomes 1400px of content */
+  max-width: 1400px;
   width: 100%;
   margin: 0 auto;
-  padding: 1.5rem 2rem;
+  padding: var(--space-6) var(--space-8);
+}
+
+.mobile-bar,
+.drawer-backdrop {
+  display: none;
+}
+
+@media (max-width: 767px) {
+  :root {
+    /* Sticky filter bar sits below the mobile bar */
+    --sticky-top: 56px;
+  }
+
+  .app {
+    display: block;
+  }
+
+  .mobile-bar {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    height: 56px;
+    padding: 0 var(--space-4);
+    background: var(--color-surface);
+    border-bottom: 1px solid var(--color-border);
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+
+  .menu-button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    background: none;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-control);
+    color: var(--color-text);
+    cursor: pointer;
+  }
+
+  .mobile-brand {
+    font-weight: 700;
+    color: var(--color-ink);
+    letter-spacing: -0.025em;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* Backdrop sits above sticky bars and below the drawer (500) and modals (1000+) */
+  .drawer-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.4);
+    z-index: 450;
+  }
+
+  .main-content {
+    padding: var(--space-4);
+  }
+
+  /* Keep cells on one line so wide tables scroll inside .table-container.
+     Without this, Japanese text breaks between every character in narrow columns. */
+  .table-container th,
+  .table-container td {
+    white-space: nowrap;
+  }
 }
 
 .page-header {
-  margin-bottom: 1.5rem;
+  margin-bottom: var(--space-6);
 }
 
 .page-header h2 {
@@ -294,21 +377,22 @@ body {
 .stats-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-  gap: 1.25rem;
-  margin-bottom: 1.5rem;
+  gap: var(--space-6);
+  margin-bottom: var(--space-6);
 }
 
 .stat-card {
-  background: white;
-  padding: 1.25rem;
-  border-radius: 10px;
-  border: 1px solid #e2e8f0;
-  transition: all 0.2s ease;
+  background: var(--color-surface);
+  padding: var(--space-6);
+  border-radius: var(--radius-card);
+  border: 1px solid var(--color-border);
+  box-shadow: var(--shadow-card);
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
 }
 
 .stat-card:hover {
   border-color: #cbd5e1;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.06);
+  box-shadow: var(--shadow-raised);
 }
 
 .stat-label {
@@ -344,20 +428,21 @@ body {
 }
 
 .card {
-  background: white;
-  border-radius: 10px;
-  padding: 1.25rem;
-  border: 1px solid #e2e8f0;
-  margin-bottom: 1.25rem;
+  background: var(--color-surface);
+  border-radius: var(--radius-card);
+  padding: var(--space-6);
+  border: 1px solid var(--color-border);
+  box-shadow: var(--shadow-card);
+  margin-bottom: var(--space-6);
 }
 
 .card-header {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 1rem;
-  padding-bottom: 0.875rem;
-  border-bottom: 1px solid #e2e8f0;
+  margin-bottom: var(--space-4);
+  padding-bottom: var(--space-3);
+  border-bottom: 1px solid var(--color-border);
 }
 
 .card-title {
@@ -377,14 +462,14 @@ table {
 }
 
 thead {
-  background: #f8fafc;
-  border-top: 1px solid #e2e8f0;
-  border-bottom: 1px solid #e2e8f0;
+  background: var(--color-bg);
+  border-top: 1px solid var(--color-border);
+  border-bottom: 1px solid var(--color-border);
 }
 
 th {
   text-align: left;
-  padding: 0.5rem 0.75rem;
+  padding: var(--space-2) var(--space-3);
   font-weight: 600;
   color: #475569;
   font-size: 0.75rem;
@@ -393,9 +478,9 @@ th {
 }
 
 td {
-  padding: 0.5rem 0.75rem;
+  padding: var(--space-2) var(--space-3);
   border-top: 1px solid #f1f5f9;
-  color: #334155;
+  color: var(--color-text);
   font-size: 0.875rem;
 }
 
@@ -409,8 +494,8 @@ tbody tr:hover {
 
 .badge {
   display: inline-block;
-  padding: 0.313rem 0.75rem;
-  border-radius: 6px;
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-control);
   font-size: 0.75rem;
   font-weight: 600;
   text-transform: uppercase;
@@ -479,8 +564,8 @@ tbody tr:hover {
   border: 1px solid #fecaca;
   color: #991b1b;
   padding: 1rem;
-  border-radius: 8px;
-  margin: 1rem 0;
+  border-radius: var(--radius-control);
+  margin: var(--space-4) 0;
   font-size: 0.938rem;
 }
 </style>

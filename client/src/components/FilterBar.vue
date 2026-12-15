@@ -104,16 +104,18 @@ export default {
 .filters-bar {
   background: #f8fafc;
   border-bottom: 1px solid #e2e8f0;
-  padding: 0.75rem 0;
+  padding: var(--space-3) 0;
   position: sticky;
-  top: 70px;
+  /* 0 on desktop (no top nav any more), mobile bar height under 768px */
+  top: var(--sticky-top, 0);
   z-index: 90;
 }
 
 .filters-container {
-  max-width: 1600px;
+  /* Matches .main-content so the strip lines up with the page content */
+  max-width: 1400px;
   margin: 0 auto;
-  padding: 0 2rem;
+  padding: 0 var(--space-8);
   display: flex;
   align-items: center;
   gap: 1rem;
@@ -121,9 +123,12 @@ export default {
 
 .filters-grid {
   display: flex;
+  /* Wrap so four filters never overflow at 768-1100px, where the content column is narrow */
+  flex-wrap: wrap;
   align-items: center;
-  gap: 1rem;
+  gap: var(--space-2) var(--space-4);
   flex: 1;
+  min-width: 0;
 }
 
 .filter-group {
@@ -190,5 +195,27 @@ export default {
 .reset-filters-btn svg {
   width: 18px;
   height: 18px;
+}
+
+/* Narrow screens: let filters wrap and use tighter side padding */
+@media (max-width: 767px) {
+  .filters-container {
+    padding: 0 var(--space-4);
+    align-items: flex-start;
+  }
+
+  .filters-grid {
+    flex-wrap: wrap;
+  }
+
+  .filter-group {
+    flex: 1 1 100%;
+    justify-content: space-between;
+  }
+
+  .filter-select {
+    flex: 1;
+    max-width: 60%;
+  }
 }
 </style>

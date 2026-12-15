@@ -485,4 +485,15 @@ export default {
   border-radius: 8px;
   margin: 1rem 0;
 }
+
+/* Phone layout: the monthly chart scrolls inside its own box instead of the page */
+@media (max-width: 767px) {
+  .chart-container {
+    overflow-x: auto;
+  }
+
+  .bar-chart {
+    min-width: 480px;
+  }
+}
 </style>

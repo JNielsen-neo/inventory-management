@@ -519,7 +519,9 @@ export default {
 
 .chart-legend {
   display: flex;
-  gap: 1.5rem;
+  /* Wrap so the four-item Cost Flow legend never forces horizontal scroll */
+  flex-wrap: wrap;
+  gap: 0.5rem 1.5rem;
   font-size: 0.875rem;
 }
 
@@ -694,7 +696,7 @@ export default {
 
 .two-column-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(450px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(450px, 100%), 1fr));
   gap: 1.75rem;
 }
 
@@ -848,5 +850,16 @@ export default {
 
 .text-right {
   text-align: right;
+}
+
+/* Phone layout: the 12-month charts scroll inside their own box instead of the page */
+@media (max-width: 767px) {
+  .bar-chart {
+    overflow-x: auto;
+  }
+
+  .chart-area {
+    min-width: 480px;
+  }
 }
 </style>

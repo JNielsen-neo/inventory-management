@@ -2,6 +2,7 @@
   <div class="profile-menu">
     <button
       class="profile-button"
+      :aria-label="currentUser.name"
       @click="toggleDropdown"
       @blur="handleBlur"
     >
@@ -124,10 +125,12 @@ const handleLogout = () => {
   display: flex;
   align-items: center;
   gap: 0.625rem;
-  padding: 0.5rem 0.875rem;
+  width: 100%;
+  min-width: 0;
+  padding: var(--space-2) var(--space-3);
   background: white;
   border: 1px solid #e2e8f0;
-  border-radius: 8px;
+  border-radius: var(--radius-control);
   cursor: pointer;
   transition: all 0.2s ease;
   font-family: inherit;
@@ -169,8 +172,9 @@ const handleLogout = () => {
 
 .dropdown-menu {
   position: absolute;
-  top: calc(100% + 0.5rem);
-  right: 0;
+  /* Opens upward and left-aligned because the menu lives in the sidebar footer */
+  bottom: calc(100% + 0.5rem);
+  left: 0;
   min-width: 280px;
   background: white;
   border: 1px solid #e2e8f0;
@@ -277,5 +281,34 @@ const handleLogout = () => {
   border-radius: 12px;
   min-width: 20px;
   text-align: center;
+}
+
+/* Icons-only sidebar (desktop widths only): show just the icon/avatar and open the menu to the
+   right of the 64px strip so it is not clipped */
+@media (min-width: 768px) {
+  :global(.sidebar.is-collapsed .profile-menu) {
+    width: 48px;
+  }
+
+  :global(.sidebar.is-collapsed .profile-name),
+  :global(.sidebar.is-collapsed .chevron) {
+    display: none;
+  }
+
+  :global(.sidebar.is-collapsed .profile-button) {
+    justify-content: center;
+    padding: var(--space-1);
+  }
+
+  :global(.sidebar.is-collapsed .dropdown-menu) {
+    bottom: 0;
+    left: calc(100% + 1rem);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .profile-button, .chevron {
+    transition: none;
+  }
 }
 </style>

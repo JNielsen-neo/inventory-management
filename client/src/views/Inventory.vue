@@ -336,4 +336,17 @@ export default {
 .clickable-row:hover {
   background: #eff6ff !important;
 }
+
+/* Phone layout: let the header wrap and the search box shrink to the card width */
+@media (max-width: 767px) {
+  .card-header {
+    flex-wrap: wrap;
+    padding: var(--space-4);
+  }
+
+  .search-box {
+    min-width: 0;
+    flex: 1 1 100%;
+  }
+}
 </style>
