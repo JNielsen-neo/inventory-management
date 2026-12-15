@@ -53,3 +53,6 @@ logs/
 
 # Environment variables
 .env
+
+# Personal Claude instructions (private, never commit to this public repo)
+CLAUDE.local.md
